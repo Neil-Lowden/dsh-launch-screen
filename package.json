@@ -1,0 +1,54 @@
+{
+  "name": "dsh-launch-screen",
+  "version": "1.0.0",
+  "description": "Full-screen startup animation for the DeepSeek Harness Web GUI: plays once per Host launch, click or Esc to skip, muted by default.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Neil Lowden",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Neil-Lowden/dsh-launch-screen.git"
+  },
+  "homepage": "https://github.com/Neil-Lowden/dsh-launch-screen#readme",
+  "bugs": {
+    "url": "https://github.com/Neil-Lowden/dsh-launch-screen/issues"
+  },
+  "keywords": [
+    "dsh",
+    "deepseek",
+    "deepseek-harness",
+    "plugin",
+    "startup",
+    "animation",
+    "boot",
+    "launch"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "media/main.mp4",
+    "locale/*.json",
+    "icon.svg",
+    "icon.png",
+    "screenshots.json",
+    "assets/*.png",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}
