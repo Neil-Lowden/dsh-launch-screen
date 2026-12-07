@@ -13,6 +13,7 @@ window.__ModuleLoader__.load({
     const { useCallback, useEffect, useRef, useState } = React
 
     const LAUNCH_KEY = 'dsh.boot-animation.launch-id'
+    const DEFAULT_SOUND_KEY = 'dsh.boot-animation.default-sound'
     const LAUNCH_ENDPOINT = 'boot-animation/launch.json'
     const MEDIA_ENDPOINT = 'boot-animation/media/main.mp4'
     const DECIDE_TIMEOUT_MS = 1500
@@ -50,6 +51,22 @@ window.__ModuleLoader__.load({
         window.localStorage.setItem(LAUNCH_KEY, launchId)
       } catch {
         // No storage: the animation simply plays once per page load.
+      }
+    }
+
+    function readDefaultSound() {
+      try {
+        return window.localStorage.getItem(DEFAULT_SOUND_KEY) === 'on'
+      } catch {
+        return false
+      }
+    }
+
+    function writeDefaultSound(on) {
+      try {
+        window.localStorage.setItem(DEFAULT_SOUND_KEY, on ? 'on' : 'off')
+      } catch {
+        // The preference is session-only when storage is unavailable.
       }
     }
 
@@ -99,8 +116,8 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function Overlay({ launchId, t, onDone }) {
-      const [muted, setMuted] = useState(true)
+    function Overlay({ launchId, t, onDone, preview }) {
+      const [muted, setMuted] = useState(() => !readDefaultSound())
       const [closing, setClosing] = useState(false)
       const rootRef = useRef(null)
       const videoRef = useRef(null)
@@ -134,7 +151,7 @@ window.__ModuleLoader__.load({
 
         const onPlaying = () => {
           window.clearTimeout(startTimerRef.current)
-          markLaunchSeen(launchId)
+          if (!preview && launchId) markLaunchSeen(launchId)
         }
         const onTimeUpdate = () => {
           const bar = barRef.current
@@ -159,12 +176,25 @@ window.__ModuleLoader__.load({
         window.addEventListener('wheel', onWheel, { passive: false })
         window.addEventListener('keydown', onKeyDown, true)
 
-        video.muted = true
+        video.muted = muted
         const attempt = video.play()
         if (attempt && typeof attempt.catch === 'function') {
           attempt.catch((error) => {
             console.warn('[boot-animation] playback did not start:', error)
-            finish()
+            if (video.muted) {
+              finish()
+              return
+            }
+            // Sound-on autoplay is often blocked; keep the animation by muting it.
+            video.muted = true
+            setMuted(true)
+            const retry = video.play()
+            if (retry && typeof retry.catch === 'function') {
+              retry.catch((retryError) => {
+                console.warn('[boot-animation] muted retry did not start:', retryError)
+                finish()
+              })
+            }
           })
         }
         if (!video.paused) onPlaying()
@@ -229,7 +259,7 @@ window.__ModuleLoader__.load({
             ref: videoRef,
             src: resolveAsset(MEDIA_ENDPOINT),
             autoPlay: true,
-            muted: true,
+            muted,
             playsInline: true,
             preload: 'auto',
             disablePictureInPicture: true,
@@ -243,6 +273,26 @@ window.__ModuleLoader__.load({
               pointerEvents: 'none',
             },
           }),
+          preview
+            ? h(
+                'div',
+                {
+                  key: 'badge',
+                  style: {
+                    position: 'absolute',
+                    left: 20,
+                    top: 20,
+                    padding: '4px 10px',
+                    borderRadius: 999,
+                    background: 'rgba(0, 0, 0, 0.45)',
+                    border: '1px solid rgba(255, 255, 255, 0.25)',
+                    color: '#fff',
+                    fontSize: 12,
+                  },
+                },
+                t('previewBadge'),
+              )
+            : null,
           h('div', {
             key: 'progress',
             ref: barRef,
@@ -295,6 +345,137 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function SettingsItem({ t }) {
+      const [enabled, setEnabled] = useState(() => readDefaultSound())
+      const [previewing, setPreviewing] = useState(false)
+
+      const toggle = () => {
+        const next = !enabled
+        setEnabled(next)
+        writeDefaultSound(next)
+      }
+
+      return h(
+        'div',
+        {
+          style: {
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 16,
+            padding: '8px 0',
+          },
+        },
+        [
+          h('div', { key: 'text', style: { minWidth: 0 } }, [
+            h(
+              'div',
+              {
+                key: 'title',
+                style: {
+                  fontSize: 13,
+                  lineHeight: '20px',
+                  color: 'var(--dsw-alias-label-primary)',
+                },
+              },
+              t('settingsTitle'),
+            ),
+            h(
+              'div',
+              {
+                key: 'hint',
+                style: {
+                  marginTop: 2,
+                  fontSize: 12,
+                  lineHeight: '18px',
+                  color: 'var(--dsw-alias-label-secondary)',
+                },
+              },
+              t('settingsHint'),
+            ),
+          ]),
+          h(
+            'div',
+            {
+              key: 'controls',
+              style: {
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                flex: 'none',
+              },
+            },
+            [
+              h(
+                'button',
+                {
+                  key: 'preview',
+                  type: 'button',
+                  onClick: () => setPreviewing(true),
+                  style: {
+                    padding: '4px 10px',
+                    borderRadius: 6,
+                    border: '1px solid var(--dsw-alias-border-l2)',
+                    background: 'transparent',
+                    color: 'var(--dsw-alias-label-primary)',
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    fontFamily: 'inherit',
+                  },
+                },
+                t('preview'),
+              ),
+              h(
+                'button',
+                {
+                  key: 'switch',
+                  type: 'button',
+                  role: 'switch',
+                  'aria-checked': enabled,
+                  'aria-label': t('settingsTitle'),
+                  onClick: toggle,
+                  style: {
+                    position: 'relative',
+                    width: 36,
+                    height: 20,
+                    padding: 0,
+                    borderRadius: 999,
+                    border: 'none',
+                    cursor: 'pointer',
+                    background: enabled
+                      ? 'var(--dsw-alias-brand-primary)'
+                      : 'var(--dsw-alias-border-l2)',
+                    transition: 'background 150ms ease',
+                  },
+                },
+                h('span', {
+                  key: 'knob',
+                  style: {
+                    position: 'absolute',
+                    top: 2,
+                    left: enabled ? 18 : 2,
+                    width: 16,
+                    height: 16,
+                    borderRadius: '50%',
+                    background: '#fff',
+                    transition: 'left 150ms ease',
+                  },
+                }),
+              ),
+            ],
+          ),
+          previewing
+            ? h(Overlay, {
+                key: 'preview',
+                t,
+                preview: true,
+                onDone: () => setPreviewing(false),
+              })
+            : null,
+        ],
+      )
+    }
+
     function BootAnimation({ t }) {
       const [phase, setPhase] = useState('deciding')
       const launchIdRef = useRef('')
@@ -338,6 +519,11 @@ window.__ModuleLoader__.load({
             skip: 'Skip (Esc)',
             soundOn: 'Enable sound',
             soundOff: 'Mute',
+            settingsTitle: 'Boot animation sound',
+            settingsHint:
+              'Muted by default on every launch. Turn this on to play sound at startup; the speaker button in the animation can still mute or unmute.',
+            preview: 'Preview',
+            previewBadge: 'Preview',
           })
         }, 'boot-animation: locale en')
         ctx.effect(() => {
@@ -346,6 +532,10 @@ window.__ModuleLoader__.load({
             skip: '跳过 (Esc)',
             soundOn: '开启声音',
             soundOff: '静音',
+            settingsTitle: '开启动画声音',
+            settingsHint: '每次启动默认静音。开启后启动时自动播放声音；动画中的喇叭按钮可随时切换。',
+            preview: '预览效果',
+            previewBadge: '预览',
           })
         }, 'boot-animation: locale zh')
         const t = ctx.locale.bind('boot-animation')
@@ -358,6 +548,16 @@ window.__ModuleLoader__.load({
               label: 'Boot animation',
             },
             () => h(BootAnimation, { t }),
+          ),
+        )
+        ctx.slots.inject('settings.general.item', () =>
+          ctx.slots.register(
+            {
+              name: 'settings.general.item',
+              id: 'boot-animation-sound',
+              order: 25,
+            },
+            () => h(SettingsItem, { t }),
           ),
         )
       },

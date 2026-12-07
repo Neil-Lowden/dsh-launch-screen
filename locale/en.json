@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Boot animation",
-    "description": "Plays the bundled main.mp4 as a full-screen splash once per DeepSeek Harness launch. Click anywhere or press Esc to skip; sound starts muted with a toggle. The clip is served from the plugin package, so the original desktop file can be deleted."
+    "description": "Plays the bundled main.mp4 as a full-screen splash once per DeepSeek Harness launch. Click anywhere or press Esc to skip; the default sound can be changed and previewed under Settings → General. The clip is served from the plugin package, so the original desktop file can be deleted."
   }
 }

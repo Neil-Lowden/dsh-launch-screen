@@ -1,7 +1,7 @@
 {
   "name": "dsh-launch-screen",
-  "version": "1.0.0",
-  "description": "Full-screen startup animation for the DeepSeek Harness Web GUI: plays once per Host launch, click or Esc to skip, muted by default.",
+  "version": "1.0.1",
+  "description": "Full-screen startup animation for the DeepSeek Harness Web GUI: plays once per Host launch, click or Esc to skip, default sound adjustable with an in-app preview.",
   "type": "module",
   "license": "MIT",
   "author": "Neil Lowden",
